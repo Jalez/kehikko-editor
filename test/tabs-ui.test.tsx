@@ -191,6 +191,24 @@ describe('what is kept for the container', () => {
     render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`), kept, read: (() => ({ kept })) as never, remember: ((next: unknown) => { kept = next; wrote.push(next) }) as never })} api={api} Code={Plain} />)
     await waitFor(() => expect(wrote.at(-1)).toMatchObject({ tabs: { tabs: [{ path: 'a.ts', preview: true }], active: 'a.ts' } }))
   })
+
+  test('a kehikko swap keeps the space’s tabs: the host keeps them per instance key (protocol 2.133.0)', async () => {
+    /* As the host does since 2.133.0: one kept value per instance (`<space>:<module>`), whatever kehikko shows it. */
+    const store = new Map<string, unknown>([['thesis:kehikot.editor', { tabs: { tabs: [{ path: 'a.ts' }, { path: 'src/b.ts' }], active: 'src/b.ts' } }]])
+    const on = (instance: string, kehikko: string) =>
+      host({
+        kehikko: { id: 1, key: kehikko, name: kehikko } as Host['kehikko'],
+        kept: store.get(instance) ?? null,
+        read: (() => ({ kept: store.get(instance) ?? null })) as never,
+        remember: ((next: unknown) => void store.set(instance, next)) as never,
+      })
+    const { api } = fakeApi({ 'a.ts': 'a\n', 'src/b.ts': 'b\n' })
+    const drawn = render(<Screen host={on('thesis:kehikot.editor', 'aaaa1111')} api={api} Code={Plain} />)
+    await waitFor(() => expect(names()).toEqual(['a.ts', 'b.ts']))
+    drawn.rerender(<Screen host={on('thesis:kehikot.editor', 'bbbb2222')} api={api} Code={Plain} />)
+    await waitFor(() => expect(names()).toEqual(['a.ts', 'b.ts']))
+    expect(activeName()).toBe('b.ts')
+  })
 })
 
 describe('drops', () => {
