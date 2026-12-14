@@ -8,7 +8,7 @@ import { ID } from '../manifest.ts'
 import defaults from '@/commands/keybindings.default.json'
 import { COMMANDS, commandInfo } from '@/commands/list'
 import { hear, keymap, keysFor, pressOf, sayKey, type WhenContext } from '@/commands/keys'
-import { HeaderMenus } from '@/components/header-menus'
+import { HeaderFallback, type HeaderFallbackHost } from 'kehikot-module-protocol/client/header-fallback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { compare, hunks } from '@/edit/diff'
@@ -35,6 +35,7 @@ type Drop = { file: FileDrag; at: PagePoint }
 
 /** What the screen needs from the host. A plain object, so a test can draw the screen without one. */
 export type Host = Pick<ProtocolHost, 'where' | 'project' | 'projectPath' | 'projectId' | 'passage' | 'header'> &
+  Partial<Pick<ProtocolHost, 'drawsHeader' | 'headerPressed'>> &
   Partial<Pick<ProtocolHost, 'footer' | 'drawsFooter' | 'kept' | 'read' | 'remember' | 'ready' | 'kehikko' | 'epic' | 'parts' | 'context'>>
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(`${(navigator as { platform?: string }).platform ?? ''} ${navigator.userAgent ?? ''}`)
@@ -1141,7 +1142,7 @@ export function Screen({
 
   return (
     <div data-kehikot-page className="relative flex h-full min-w-0 flex-col text-sm" onDragOver={onPageDragOver} onDrop={onPageDrop}>
-      {footed ? null : <Bar state={shown} items={items} where={where} onPress={onPress} onSave={() => void save()} notice={said} />}
+      {footed ? null : <Bar state={shown} items={items} host={host} onPress={onPress} onSave={() => void save()} notice={said} />}
       <div className="flex min-h-0 min-w-0 flex-1">
         {searchShown ? (
           <div className="h-full w-[min(20rem,45%)] min-w-48 shrink-0">
@@ -1290,14 +1291,14 @@ const EMPTY_STATE: EditorState = { file: null, base: null, saved: '', text: '', 
 function Bar({
   state,
   items,
-  where,
+  host,
   onPress,
   onSave,
   notice,
 }: {
   state: EditorState
   items: HeaderItem[]
-  where: Host['where']
+  host: HeaderFallbackHost
   onPress(press: Press): void
   onSave(): void
   notice: string | null
@@ -1331,8 +1332,8 @@ function Bar({
           read-only
         </Badge>
       ) : null}
-      {/* Alone on its own port, the page draws its own header menus; framed, the host does. */}
-      {where === 'unhosted' ? <HeaderMenus items={items} onPress={onPress} /> : null}
+      {/* Where no host draws the header (alone, or a host that draws none), the page draws its items itself. */}
+      <HeaderFallback host={host} items={items} onPress={onPress} className="relative shrink-0" />
       {file && !file.readOnly ? (
         <Button
           size="sm"
