@@ -1,3 +1,4 @@
+import { journeys } from '../behaviour/steps.ts'
 import { afterAll, afterEach, describe, expect, test } from 'bun:test'
 import {
   chmodSync,
@@ -23,6 +24,8 @@ import { documentSentence, ownedSentence } from '../file/owned.ts'
 import { CONFLICT, NO_BASE, save } from '../file/save.ts'
 import { MAX_BYTES } from '../file/shape.ts'
 import { WITHHELD_PAGE } from '../file/withheld.ts'
+
+const { journey, runJourneys } = journeys('save.test.ts.feature')
 
 /**
  * The one write in this program, tried from every side: where it may write, what
@@ -152,11 +155,12 @@ describe('the base-version check', () => {
     expect(saved.kind === 'saved' && saved.version).toBe(opened('plain.txt').version)
   })
 
-  test('a file changed on disk since the edit began is refused, and the answer carries what is there now', () => {
+  journey('I save after another writer changes the file', 'the editor protects the newer content', function* () {
     writeFileSync(join(root, 'raced.txt'), 'start\n')
     const seen = opened('raced.txt')
     writeFileSync(join(root, 'raced.txt'), 'someone else\n')
     const saved = save(root, 'raced.txt', 'mine\n', seen.version)
+    yield
     expect(saved).toEqual({ kind: 'conflict', version: opened('raced.txt').version, text: 'someone else\n', error: CONFLICT })
     expect(readFileSync(join(root, 'raced.txt'), 'utf8')).toBe('someone else\n')
   })
@@ -281,3 +285,5 @@ describe('what is not opened for editing, or opened read-only', () => {
     chmodSync(join(root, 'locked.txt'), 0o644)
   })
 })
+
+runJourneys()

@@ -1,3 +1,4 @@
+import { journeys } from '../behaviour/steps.ts'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Passage } from 'kehikot-module-protocol'
@@ -6,6 +7,8 @@ import { waitForWrites } from 'kehikot-module-protocol/testing'
 import { Screen, type Host } from '../src/app.tsx'
 import type { CodeEditorProps } from '../src/view/code-editor.tsx'
 import type { Api, Opened, SaveAnswer } from '../src/wire/api.ts'
+
+const { journey, runJourneys } = journeys('render.test.tsx.feature')
 
 afterEach(() => {
   cleanup()
@@ -85,18 +88,20 @@ function fakeApi(files: Record<string, Partial<Opened>>, onSave: (path: string, 
 }
 
 describe('the editor page', () => {
-  test('opens the file the canvas points at, clean', async () => {
+  journey('I point at a file on the canvas', 'the editor opens a clean copy', async function* () {
     const { api } = fakeApi({ '/work/thesis/a.ts': { text: 'const a = 1\n' } })
     render(<Screen host={host()} api={api} Code={Plain} />)
+    yield
     await waitFor(() => expect(screen.getByTestId('name').textContent).toBe('a.ts'))
     expect((screen.getByLabelText('code') as HTMLTextAreaElement).value).toBe('const a = 1\n')
     expect(screen.queryByTestId('unsaved')).toBeNull()
     expect((screen.getByTestId('save') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  test('an edit marks it unsaved and enables Save; ⌘S saves with the version the edit started from', async () => {
+  journey('I edit a file', 'Save becomes available', async function* () {
     const { api, saves } = fakeApi({ '/work/thesis/a.ts': { text: 'one\n', version: 'v1' } })
     render(<Screen host={host()} api={api} Code={Plain} />)
+    yield
     await waitFor(() => screen.getByLabelText('code'))
     fireEvent.change(screen.getByLabelText('code'), { target: { value: 'two\n' } })
     expect(screen.getByTestId('unsaved')).toBeDefined()
@@ -107,7 +112,7 @@ describe('the editor page', () => {
     expect(screen.getByTestId('said').textContent).toBe('Saved.')
   })
 
-  test('a refused save keeps the edit, says the file changed on disk, and offers a reload and a comparison', async () => {
+  journey('a save fails', 'my edit remains with the failure message', async function* () {
     const { api } = fakeApi({ '/work/thesis/a.ts': { text: 'one\n' } }, () => ({
       kind: 'conflict',
       version: 'v9',
@@ -115,6 +120,7 @@ describe('the editor page', () => {
       said: 'The file changed on disk since you started editing it, so nothing was saved.',
     }))
     render(<Screen host={host()} api={api} Code={Plain} />)
+    yield
     await waitFor(() => screen.getByLabelText('code'))
     fireEvent.change(screen.getByLabelText('code'), { target: { value: 'mine\n' } })
     fireEvent.click(screen.getByTestId('save'))
@@ -146,10 +152,11 @@ describe('the editor page', () => {
     expect(footers).toHaveLength(0)
   })
 
-  test('a read-only file says whose it is and offers no Save', async () => {
+  journey('I open a read-only file', 'the editor identifies its owner', async function* () {
     const owned = 'This is Paper’s LaTeX source. Paper edits it through its proposals.'
     const { api } = fakeApi({ '/work/thesis/.kehikot/paper/t/main.tex': { text: 'x', readOnly: owned } })
     render(<Screen host={host({ passage: passage('/work/thesis/.kehikot/paper/t/main.tex') })} api={api} Code={Plain} />)
+    yield
     await waitFor(() => expect(screen.getByTestId('why-read-only').textContent).toBe(owned))
     expect(screen.getByTestId('read-only')).toBeDefined()
     expect(screen.queryByTestId('save')).toBeNull()
@@ -168,10 +175,11 @@ describe('the editor page', () => {
     await waitFor(() => expect((screen.getByLabelText('code') as HTMLTextAreaElement).value).toBe('edited\n'))
   })
 
-  test('unsaved changes are kept as a draft per project and file, and come back', async () => {
+  journey('I restore an unsaved file', 'the project draft returns', async function* () {
     const files = { '/work/thesis/a.ts': { text: 'one\n', version: 'v1' } }
     const first = fakeApi(files)
     render(<Screen host={host({ projectId: 'thesis-0a1b2c' })} api={first.api} Code={Plain} />)
+    yield
     await waitFor(() => screen.getByLabelText('code'))
     fireEvent.change(screen.getByLabelText('code'), { target: { value: 'draft\n' } })
     await act(() => new Promise((done) => setTimeout(done, 300)))
@@ -193,7 +201,7 @@ describe('the editor page', () => {
     expect(declared.at(-1)?.every((item) => !item.agents)).toBe(true)
   })
 
-  test('Wrap lines is read from what the host kept for this container, and a press keeps it', async () => {
+  journey('I reopen with Wrap lines enabled', 'the saved preference applies', async function* () {
     let kept: unknown = { wrap: true, other: 'x' }
     const wrote: [unknown, number | undefined][] = []
     const declared: { id: string; checked?: boolean }[][] = []
@@ -215,6 +223,7 @@ describe('the editor page', () => {
       />
     )
     const view = render(draw())
+    yield
     await waitFor(() => expect(declared.at(-1)?.find((item) => item.id === 'wrap')?.checked).toBe(true))
     /* The page also keeps its own tabs, once the file has opened (when, is not this test's business):
      * let that write happen first, so what the press wrote is the only thing left to look at. */
@@ -280,3 +289,5 @@ describe('the open file is told when it changed on disk, never asked on a clock'
     }
   })
 })
+
+runJourneys()

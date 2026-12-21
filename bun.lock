@@ -38,6 +38,7 @@
         "@types/react": "^19.2.18",
         "@types/react-dom": "^19.2.5",
         "@vitejs/plugin-react": "^5.1.1",
+        "journey-protocol": "git+https://github.com/Jalez/kehikko-protocol.git#v2.205.1",
         "tailwindcss": "^4.3.3",
         "vite": "^7.2.4",
       },
@@ -433,6 +434,8 @@
     "happy-dom": ["happy-dom@20.14.6", "", { "dependencies": { "@types/node": ">=20.0.0", "@types/whatwg-mimetype": "^3.0.2", "@types/ws": "^8.18.1", "buffer-image-size": "^0.6.4", "entities": "^7.0.1", "whatwg-mimetype": "^3.0.0", "ws": "^8.21.0" } }, "sha512-5DDsf4QmEIlRL6NkCv/fxSjYHHkZceL/IaYQdJc2h3G7DRTEai++VTjbfL0LB9geW2VrA3+vrjF3Efx+OTtX0Q=="],
 
     "jiti": ["jiti@2.7.0", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="],
+
+    "journey-protocol": ["kehikot-module-protocol@github:Jalez/kehikko-protocol#10bd32a", { "peerDependencies": { "@radix-ui/react-collapsible": "^1.1.12", "@radix-ui/react-scroll-area": "^1.2.10", "@radix-ui/react-separator": "^1.1.8", "@radix-ui/react-slot": "^1.3.3", "@radix-ui/react-tooltip": "^1.2.16", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "lucide-react": "^1.33.0", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0", "recharts": "^3.8.0", "tailwind-merge": "^3.6.0", "zod": "^3.23.8" }, "optionalPeers": ["@radix-ui/react-collapsible", "@radix-ui/react-scroll-area", "@radix-ui/react-separator", "@radix-ui/react-slot", "@radix-ui/react-tooltip", "class-variance-authority", "clsx", "lucide-react", "react", "react-dom", "recharts", "tailwind-merge"], "bin": { "kehikot-create": "./bin/create.ts", "kehikot-check-parts": "./bin/check-parts.ts", "kehikot-check-door": "./bin/check-door.ts", "kehikot-check-rows": "./bin/check-rows.ts", "kehikot-check-notes": "./bin/check-notes.ts", "kehikot-check-release-notes": "./bin/check-release-notes.ts", "kehikot-check-door-config": "./bin/check-door-config.ts", "kehikot-check-agent": "./bin/check-agent.ts", "kehikot-check-serving": "./bin/check-serving.ts", "kehikot-check-addresses": "./bin/check-addresses.ts", "kehikot-check-copies": "./bin/check-copies.ts", "kehikot-check-health": "./bin/check-health.ts", "kehikot-check-polling": "./bin/check-polling.ts", "kehikot-bundle": "./bin/bundle.ts" } }, "Jalez-kehikko-protocol-10bd32a", "sha512-4ARZuEXgxGLejXr6iW8BXoCcYNteC8sQX/I46lza32kHcvtiftesYArMzB1ojIQ4qon6dAS++B3BG5TGVXtMAg=="],
 
     "js-tokens": ["js-tokens@4.0.0", "", {}, "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="],
 
