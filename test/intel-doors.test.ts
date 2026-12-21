@@ -1,3 +1,4 @@
+import { journeys } from '../behaviour/steps.ts'
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,8 @@ import { forgetKnown } from '../file/confine.ts'
 import { forgetServices } from '../file/definition.ts'
 import { forgetOutlines } from '../file/symbols.ts'
 import { forgetWalks } from '../file/walk.ts'
+
+const { journey, runJourneys } = journeys('intel-doors.test.ts.feature')
 
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'editor-intel-')))
 const project = join(scratch, 'project')
@@ -91,9 +94,10 @@ describe('the code-navigation routes', () => {
     expect(tooMany.status).toBe(400)
   })
 
-  test('definition, outline and project symbols answer', async () => {
+  journey('I query symbols and definitions', 'the project provides navigation targets', async function* () {
     const text = "import { helper } from './helper'\n\nhelper()\n"
     const found = await post('/api/definition', { projectPath: project, path: join(project, 'src', 'app.ts'), offset: text.lastIndexOf('helper') + 1 })
+    yield
     expect(found.status).toBe(200)
     expect(found.body).toMatchObject({ ok: true, via: 'typescript', said: null })
     expect(found.body.targets[0]).toMatchObject({ relative: 'src/helper.ts', line: 1 })
@@ -125,3 +129,5 @@ describe('the code-navigation routes', () => {
     expect(refused.status).toBe(413)
   })
 })
+
+runJourneys()

@@ -1,3 +1,4 @@
+import { journeys } from '../behaviour/steps.ts'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { history, undo } from '@codemirror/commands'
 import { SearchQuery, openSearchPanel, search } from '@codemirror/search'
@@ -5,6 +6,8 @@ import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 
 import { countSaid, createFindPanel, replaceShown, showReplace } from '../src/view/find-panel.ts'
+
+const { journey, runJourneys } = journeys('find-panel.test.ts.feature')
 
 /** The find box over the text: toggles, "n of m", next and previous, replace and replace all, undo. */
 
@@ -50,10 +53,11 @@ describe('the find box', () => {
     expect(count()).toBe('1 of 4')
   })
 
-  test('match case, whole word and regular expression narrow it; a bad expression is said', () => {
+  journey('I change search options', 'case and word boundaries and regular expressions change matches', function* () {
     const { find, count, type, button } = editor('cat Cat cat concat\n')
     type(find, 'cat')
     button('Match case').click()
+    yield
     expect(button('Match case').getAttribute('aria-pressed')).toBe('true')
     expect(count()).toMatch(/of 3$/)
     button('Match whole word').click()
@@ -66,12 +70,13 @@ describe('the find box', () => {
     expect(count()).toMatch(/of 2$/)
   })
 
-  test('Replace all replaces every match in one step that undo takes back', () => {
+  journey('I replace all matches', 'every match changes in one operation', function* () {
     const { view, find, replace, type, button, count } = editor('a-b-a-b\n')
     view.dispatch({ effects: showReplace.of(true) })
     type(find, 'a')
     type(replace, 'z')
     button('Replace all matches').click()
+    yield
     expect(view.state.doc.toString()).toBe('z-b-z-b\n')
     expect(count()).toBe('No results')
     undo(view)
@@ -99,3 +104,5 @@ describe('the find box', () => {
     expect(view.dom.querySelector('.kfind')).toBeNull()
   })
 })
+
+runJourneys()

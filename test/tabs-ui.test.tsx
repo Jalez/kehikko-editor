@@ -1,3 +1,4 @@
+import { journeys } from '../behaviour/steps.ts'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { FILE_DRAG_TYPE, type Passage } from 'kehikot-module-protocol'
@@ -6,6 +7,8 @@ import { Screen, type Host } from '../src/app.tsx'
 import { COMMAND_IDS } from '../src/commands/list.ts'
 import type { CodeEditorProps, EditorHandle } from '../src/view/code-editor.tsx'
 import type { Api, Definition, Opened, Order, OrderDone, SearchAnswer } from '../src/wire/api.ts'
+
+const { journey, runJourneys } = journeys('tabs-ui.test.tsx.feature')
 
 /**
  * The page with tabs, through the DOM: roles and keys, preview tabs, the close prompt, what is kept
@@ -100,9 +103,10 @@ describe('the tab strip', () => {
     expect(within(tab).getByTestId('tab-name').className).toContain('italic')
   })
 
-  test('a double-click keeps a preview; an edit keeps it too, and shows the unsaved dot in place of the close', async () => {
+  journey('I double-click a preview', 'the tab becomes permanent', async function* () {
     const { api } = fakeApi({ 'a.ts': 'a\n', 'b.ts': 'b\n', 'c.ts': 'c\n' })
     const { rerender } = render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} />)
+    yield
     await waitFor(() => expect(names()).toEqual(['a.ts']))
     fireEvent.doubleClick(tabs()[0]!)
     rerender(<Screen host={host({ passage: passage(`${ROOT}/b.ts`) })} api={api} Code={Plain} />)
@@ -130,9 +134,10 @@ describe('the tab strip', () => {
     await waitFor(() => expect(names()).toEqual(['a.ts']))
   })
 
-  test('closing an unsaved tab asks Save / Don’t save / Cancel, and each does what it says', async () => {
+  journey('I close an edited tab', 'the editor offers to save or discard', async function* () {
     const { api, saves } = fakeApi({ 'a.ts': 'a\n' })
     render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} />)
+    yield
     await waitFor(() => screen.getByLabelText('code'))
     fireEvent.change(screen.getByLabelText('code'), { target: { value: 'edited\n' } })
     fireEvent.click(within(tabs()[0]!).getByTestId('tab-close'))
@@ -175,10 +180,11 @@ describe('the tab strip', () => {
 })
 
 describe('what is kept for the container', () => {
-  test('the open tabs and the active one come back from what the host kept', async () => {
+  journey('I reopen the editor', 'my tabs and selection return', async function* () {
     const { api } = fakeApi({ 'a.ts': 'a\n', 'src/b.ts': 'b\n' })
     const kept = { tabs: { tabs: [{ path: 'a.ts' }, { path: 'src/b.ts', view: { anchor: 1, head: 1, top: 0 } }], active: 'src/b.ts' } }
     render(<Screen host={host({ kept, read: (() => ({ kept })) as never, remember: () => {} })} api={api} Code={Plain} />)
+    yield
     await waitFor(() => expect(names()).toEqual(['a.ts', 'b.ts']))
     expect(activeName()).toBe('b.ts')
     await waitFor(() => expect((screen.getByLabelText('code') as HTMLTextAreaElement).value).toBe('b\n'))
@@ -214,11 +220,12 @@ describe('what is kept for the container', () => {
 describe('drops', () => {
   const dataTransfer = (types: Record<string, string>) => ({ types: Object.keys(types), getData: (type: string) => types[type] ?? '', dropEffect: 'none' })
 
-  test('a file of this project dropped on the page opens in a tab', async () => {
+  journey('I drop a project file', 'it opens in the editor', async function* () {
     const { api } = fakeApi({ 'src/a.ts': 'a\n' })
     render(<Screen host={host()} api={api} Code={Plain} />)
     const page = document.querySelector('[data-kehikot-page]')!
     fireEvent.drop(page, { dataTransfer: dataTransfer({ [FILE_DRAG_TYPE]: JSON.stringify({ project: ROOT, path: 'src/a.ts' }) }) })
+    yield
     await waitFor(() => expect(names()).toEqual(['a.ts']))
   })
 
@@ -241,9 +248,10 @@ describe('drops', () => {
 })
 
 describe('the keyboard and the palette', () => {
-  test('⇧⌘P opens the palette; it lists commands with their keys and runs the one picked', async () => {
+  journey('I invoke the command palette', 'it lists available commands', async function* () {
     const { api } = fakeApi({ 'a.ts': 'a\n' })
     render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} mac />)
+    yield
     await waitFor(() => expect(names()).toEqual(['a.ts']))
     key({ key: 'p', code: 'KeyP', metaKey: true, shiftKey: true })
     const box = await screen.findByRole('combobox')
@@ -255,9 +263,10 @@ describe('the keyboard and the palette', () => {
     await waitFor(() => expect(names()).toEqual([]))
   })
 
-  test('Ctrl+Tab goes to the tab used before; ⌘K ⌘W closes them all', async () => {
+  journey('I use Ctrl+Tab', 'the previous tab becomes active', async function* () {
     const { api } = fakeApi({ 'a.ts': 'a\n', 'b.ts': 'b\n' })
     const { rerender } = render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} mac />)
+    yield
     await waitFor(() => expect(names()).toEqual(['a.ts']))
     fireEvent.doubleClick(tabs()[0]!)
     rerender(<Screen host={host({ passage: passage(`${ROOT}/b.ts`) })} api={api} Code={Plain} mac />)
@@ -269,22 +278,24 @@ describe('the keyboard and the palette', () => {
     await waitFor(() => expect(names()).toEqual([]))
   })
 
-  test('quick open ranks the project’s files from the server and opens the one picked', async () => {
+  journey('I use Quick Open', 'I can open a ranked project result', async function* () {
     const { api } = fakeApi({ 'src/app.tsx': 'x\n' }, { files: async () => ({ files: [{ relative: 'src/app.tsx', score: 9, hits: [4, 5, 6] }], truncated: false }) })
     render(<Screen host={host()} api={api} Code={Plain} mac />)
     key({ key: 'p', code: 'KeyP', metaKey: true })
     const box = await screen.findByRole('combobox')
     fireEvent.change(box, { target: { value: 'app' } })
+    yield
     await waitFor(() => expect(screen.getAllByTestId('picker-item')[0]!.textContent).toContain('app.tsx'))
     fireEvent.keyDown(box, { key: 'Enter' })
     await waitFor(() => expect(names()).toEqual(['app.tsx']))
   })
 
-  test('the person’s own keys from the setting beat the defaults', async () => {
+  journey('I assign my own shortcut', 'it takes priority over defaults', async function* () {
     const { api } = fakeApi({ 'a.ts': 'a\n' }, { keybindings: async () => ({ text: '[{ "key": "cmd+e", "command": "quickOpen.file" }, { "command": "-quickOpen.file", "key": "cmd+p" }]' }) })
     render(<Screen host={host()} api={api} Code={Plain} mac />)
     await act(() => new Promise((done) => setTimeout(done, 20)))
     key({ key: 'p', code: 'KeyP', metaKey: true })
+    yield
     expect(screen.queryByRole('combobox')).toBeNull()
     key({ key: 'e', code: 'KeyE', metaKey: true })
     expect(await screen.findByRole('combobox')).toBeDefined()
@@ -319,11 +330,12 @@ describe('go to definition', () => {
     await waitFor(() => expect(screen.getByTestId('notice').textContent).toBe('No definition found for “helper”.'))
   })
 
-  test('several targets are a small list to pick from', async () => {
+  journey('I request a definition with multiple targets', 'I can pick a destination', async function* () {
     withHandle(5)
     const definition = async (): Promise<Definition> => ({ targets: [{ relative: 'x.ts', line: 1, column: 0 }, { relative: 'y.ts', line: 2, column: 0 }], via: 'text', said: null })
     const { api } = fakeApi({ 'a.ts': 'helper()\n', 'y.ts': 'y\n' }, { definition })
     render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} mac />)
+    yield
     await waitFor(() => screen.getByLabelText('code'))
     act(() => screen.getByLabelText('code').focus())
     key({ key: 'F12', code: 'F12' })
@@ -335,7 +347,7 @@ describe('go to definition', () => {
 })
 
 describe('search in project', () => {
-  test('⇧⌘F shows it; results are grouped by file, and Enter opens a preview tab at the line', async () => {
+  journey('I search the project', 'results are grouped by file and open as previews', async function* () {
     const answer: SearchAnswer = { files: [{ relative: 'src/b.ts', count: 1, matches: [{ line: 7, column: 2, length: 4, preview: '  term here', previewStart: 0 }] }], total: 1, truncated: false, timedOut: false }
     const asked: unknown[] = []
     const { api } = fakeApi({ 'src/b.ts': 'b\n' }, { search: async (_p, _id, query) => (asked.push(query), answer) })
@@ -343,6 +355,7 @@ describe('search in project', () => {
     key({ key: 'f', code: 'KeyF', metaKey: true, shiftKey: true })
     const box = await screen.findByRole('searchbox')
     fireEvent.change(box, { target: { value: 'term' } })
+    yield
     await waitFor(() => expect(screen.getByTestId('search-said').textContent).toBe('1 result in 1 file.'))
     expect(asked.at(-1)).toMatchObject({ query: 'term', caseSensitive: false, regex: false })
     fireEvent.keyDown(box, { key: 'Enter' })
@@ -362,9 +375,10 @@ describe('search in project', () => {
 })
 
 describe('an agent’s orders', () => {
-  test('several files open in the background, marked as the agent’s, at their lines', async () => {
+  journey('an agent opens multiple files', 'the tabs show their origin in the background', async function* () {
     const { api, done, order } = fakeApi({ 'a.ts': 'a\n', 'b.ts': 'b\n', 'c.ts': 'c\n' })
     render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} />)
+    yield
     await waitFor(() => expect(names()).toEqual(['a.ts']))
     await order({ id: 'o1', kind: 'open', files: [{ relative: 'b.ts', line: 4 }, { relative: 'c.ts' }], focus: null, kehikko: null })
     await waitFor(() => expect(names()).toEqual(['a.ts', 'b.ts', 'c.ts']))
@@ -377,9 +391,10 @@ describe('an agent’s orders', () => {
     await waitFor(() => expect(seen.some((one) => one.reveal?.line === 4)).toBe(true))
   })
 
-  test('focus is taken only when the person’s tab is unedited; otherwise it stays in front and says so', async () => {
+  journey('an agent asks for focus while I edit', 'the current edit keeps focus', async function* () {
     const { api, done, order } = fakeApi({ 'a.ts': 'a\n', 'b.ts': 'b\n' })
     render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} />)
+    yield
     await waitFor(() => screen.getByLabelText('code'))
     fireEvent.change(screen.getByLabelText('code'), { target: { value: 'typing\n' } })
     await order({ id: 'o2', kind: 'open', files: [{ relative: 'b.ts' }], focus: 'b.ts', kehikko: null })
@@ -397,9 +412,10 @@ describe('an agent’s orders', () => {
     expect(done[0]!.done).toMatchObject({ focused: 'b.ts' })
   })
 
-  test('closing an unsaved tab is refused by naming it; the saved one closes', async () => {
+  journey('an agent closes saved and edited tabs', 'the edited tab stays open', async function* () {
     const { api, done, order } = fakeApi({ 'a.ts': 'a\n', 'b.ts': 'b\n' })
     const { rerender } = render(<Screen host={host({ passage: passage(`${ROOT}/a.ts`) })} api={api} Code={Plain} />)
+    yield
     await waitFor(() => screen.getByLabelText('code'))
     fireEvent.change(screen.getByLabelText('code'), { target: { value: 'typing\n' } })
     rerender(<Screen host={host({ passage: passage(`${ROOT}/b.ts`) })} api={api} Code={Plain} />)
@@ -419,7 +435,7 @@ describe('an agent’s orders', () => {
 })
 
 describe('keyboard shortcuts', () => {
-  test('the JSON is checked as it is typed: a bad entry is said with its line, and Save keeps it as a machine setting', async () => {
+  journey('I enter invalid shortcut JSON', 'the editor identifies the bad entry', async function* () {
     const saved: string[] = []
     const { api } = fakeApi({}, { keybindings: async () => ({ text: '' }), saveKeybindings: async (text) => (saved.push(text), true) })
     const press = { current: (_: unknown): unknown => undefined }
@@ -427,6 +443,7 @@ describe('keyboard shortcuts', () => {
     act(() => void press.current({ item: 'keybindings.openJson' }))
     const view = await screen.findByTestId('keybindings')
     fireEvent.change(within(view).getByLabelText('code'), { target: { value: '[\n{ "key": "cmd+e", "command": "palette.show" },\n{ "key": "cmd+nope", "command": "palette.show" }\n]' } })
+    yield
     await waitFor(() => expect(screen.getByTestId('keybindings-problems').textContent).toContain('Line 3:'))
     fireEvent.click(screen.getByTestId('keybindings-save'))
     await waitFor(() => expect(saved).toHaveLength(1))
@@ -449,3 +466,5 @@ describe('keyboard shortcuts', () => {
     await waitFor(() => expect(within(screen.getByTestId('keybindings-list')).getAllByRole('row')).toHaveLength(2))
   })
 })
+
+runJourneys()
